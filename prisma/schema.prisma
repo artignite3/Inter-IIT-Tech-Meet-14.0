@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model LoginAudit {
+  audit_id   String   @id @default(uuid())
+  user_id    String   @db.Uuid
+  login_time DateTime @default(now())
+  success    Boolean
+  ip_address String?  @db.Inet
+  user_agent String?
+  User       User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ProblemSet {
+  ps_id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  created_at             DateTime     @default(now())
+  company                String
+  document_link          String
+  domain                 String
+  level                  PSLevel
+  name                   String
+  registration_deadline  DateTime
+  submission_deadline    DateTime
+  members                Int?         @default(8)
+  isLive                 Boolean      @default(false)
+  currentContentionState Json         @default("{\"state\": \"Inactive\", \"timerEndTime\": null, \"presentingTeamId\": null, \"presentingTeamName\": null, \"timeRemainingOnPause\": 0}")
+  venue                  String       @default("R303") @db.VarChar(50)
+  MAX_CONTENTIONS        Int?         @default(3)
+  Contention             Contention[]
+  Members                Member[]
+  Submission             Submission[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model Registration {
+  id             String      @id @default(uuid())
+  firstName      String
+  lastName       String
+  phoneNumber    String
+  collegeEmail   String
+  age            Int?
+  discordUser    String
+  discordId      String
+  tshirtSize     TshirtSize
+  foodPreference FoodPref
+  photoBase64    String
+  idCardBase64   String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  Alloted_Number String
+  designation    Designation
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model Submission {
+  submission_id   String     @id @default(uuid()) @db.Uuid
+  user_id         String     @db.Uuid
+  ps_id           String     @db.Uuid
+  submission_time DateTime   @default(now())
+  status          String
+  ProblemSet      ProblemSet @relation(fields: [ps_id], references: [ps_id], onDelete: Cascade)
+  User            User       @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model User {
+  user_id           String       @id @default(uuid()) @db.Uuid
+  username          String       @unique
+  password          String
+  created_at        DateTime     @default(now())
+  last_login_at     DateTime?
+  assigned_password String?      @unique
+  updated_at        DateTime
+  Contention        Contention[]
+  LoginAudit        LoginAudit[]
+  Members           Member[]
+  Submission        Submission[]
+}
+
+model Member {
+  id              String     @id @default(uuid())
+  ps_id           String     @db.Uuid
+  ps_name         String
+  user_id         String     @db.Uuid
+  alloted_number  String
+  firstName       String
+  lastName        String
+  phoneNumber     String
+  collegeEmail    String
+  discordId       String
+  tshirtSize      TshirtSize
+  foodPreference  FoodPref
+  photoUrl        String
+  idCardUrl       String
+  createdAt       DateTime   @default(now())
+  age             String
+  discordUserName String
+  ProblemSet      ProblemSet @relation(fields: [ps_id], references: [ps_id])
+  User            User       @relation(fields: [user_id], references: [user_id])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model Contention {
+  contention_id String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ps_id         String           @db.Uuid
+  user_id       String           @db.Uuid
+  subject       String           @db.VarChar(255)
+  description   String?
+  status        ContentionStatus @default(InQueue)
+  createdAt     DateTime?        @default(now()) @db.Timestamptz(6)
+  presented_to  String?          @db.VarChar(5)
+  presented_at  String?          @db.VarChar(100)
+  ProblemSet    ProblemSet       @relation(fields: [ps_id], references: [ps_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_problemset")
+  User          User             @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_user")
+
+  @@index([ps_id])
+  @@index([user_id])
+}
+
+model Accommodation {
+  id                 String     @id @default(uuid())
+  firstName          String
+  lastName           String
+  phoneNumber        String
+  collegeEmail       String
+  age                Int?
+  discordUser        String
+  discordId          String
+  tshirtSize         TshirtSize
+  foodPreference     FoodPref
+  Alloted_Number     String
+  gender             Gender
+  needsAccommodation Boolean    @default(false)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  @@index([Alloted_Number])
+  @@index([collegeEmail])
+}
+
+enum Designation {
+  CL
+  DCL
+  SEC
+}
+
+enum FoodPref {
+  VEG
+  NON_VEG
+  JAIN
+}
+
+enum TshirtSize {
+  S
+  M
+  L
+  XL
+  XXL
+}
+
+enum PSLevel {
+  HIGH_PREP
+  MID_PREP
+  LOW_PREP
+  NO_PREP
+  R_I
+}
+
+enum ContentionStatus {
+  InQueue
+  Accepted
+  Rejected
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
